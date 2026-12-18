@@ -1,0 +1,602 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess Arena PRO</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+:root{
+ --bg:#101820;--panel:#1b2731;--panel2:#263641;
+ --green:#81b64c;--text:#f2f5f2;--muted:#9eabb3;
+ --border:#344650;--light:#eeeed2;--dark:#769656;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+button{cursor:pointer;font-weight:bold;border:0;border-radius:8px;padding:12px;background:var(--panel2);color:white}
+button:hover{filter:brightness(1.2)}
+.green{background:var(--green);color:#142016}
+header{
+ height:65px;background:#19242c;border-bottom:1px solid var(--border);
+ display:flex;align-items:center;justify-content:space-between;padding:0 22px;
+ position:sticky;top:0;z-index:10
+}
+.logo{font-size:23px;font-weight:900;color:var(--green)}
+.layout{display:flex;min-height:calc(100vh - 65px)}
+nav{
+ width:220px;background:#19242c;padding:20px 12px;
+ flex-shrink:0;border-right:1px solid var(--border)
+}
+.nav-title{font-size:11px;color:var(--muted);padding:15px 12px 7px}
+.nav-btn{
+ width:100%;text-align:left;background:transparent;
+ padding:13px;border-radius:8px;margin:3px 0;font-size:15px
+}
+.nav-btn.active{background:#304237;color:#a8db71}
+.nav-btn span{display:inline-block;width:29px;font-size:18px}
+main{flex:1;padding:25px;min-width:0;max-width:1450px;margin:auto}
+h1{font-size:27px;margin:0 0 8px}
+h2{font-size:19px;margin:0 0 14px}
+p{color:var(--muted);line-height:1.6}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.hero{
+ background:linear-gradient(120deg,#253e2e,#1b2731);
+ padding:28px;border-radius:15px;margin-bottom:20px;
+ display:flex;justify-content:space-between;align-items:center;gap:15px
+}
+.hero h1{font-size:32px}
+.hero p{max-width:500px}
+.big-icon{font-size:85px}
+.stat{font-size:27px;font-weight:bold;color:var(--green)}
+.small{font-size:12px;color:var(--muted)}
+.play-layout{display:grid;grid-template-columns:minmax(260px,650px) minmax(230px,320px);gap:22px}
+.board{width:100%;display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:5px solid #304537;border-radius:5px;overflow:hidden}
+.sq{padding:0;border-radius:0;display:grid;place-items:center;aspect-ratio:1;font-size:clamp(23px,6vw,65px);line-height:1}
+.sq.light{background:var(--light);color:#171717}
+.sq.dark{background:var(--dark);color:#171717}
+.sq.selected{background:#f6f669!important}
+.sq.possible{box-shadow:inset 0 0 0 5px #b8d77b}
+.piece{filter:drop-shadow(0 1px 2px #555)}
+.clock{background:#101820;border-radius:8px;padding:10px 15px;font-size:23px;font-weight:bold;font-variant-numeric:tabular-nums}
+.clock.active{background:var(--green);color:#101820}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+select,input{background:var(--panel2);border:1px solid var(--border);color:white;padding:11px;border-radius:8px;width:100%;margin:5px 0 12px}
+.moves{max-height:210px;overflow:auto;line-height:2;color:#d4dfd7}
+.action-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.action-grid button{font-size:13px}
+.promo{display:flex;gap:8px;margin:10px 0}
+.promo button{font-size:25px}
+.lesson{padding:15px;background:#263641;border-radius:10px;margin:10px 0}
+.hidden{display:none!important}
+.notice{color:#a9d67a;font-weight:bold}
+.tile{background:#263641;padding:17px;border-radius:11px}
+.tile b{display:block;font-size:18px;margin-bottom:8px}
+.tile button{margin-top:12px}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:12px;border-bottom:1px solid var(--border)}
+@media(max-width:850px){
+ .layout{display:block}
+ nav{width:100%;display:flex;overflow-x:auto;padding:7px;position:sticky;top:65px;z-index:5}
+ .nav-title{display:none}
+ .nav-btn{min-width:max-content;width:auto;padding:10px}
+ .nav-btn span{width:auto;margin-right:5px}
+ main{padding:14px}
+ .play-layout{grid-template-columns:1fr}
+ .grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:480px){
+ .grid{grid-template-columns:1fr}
+ .hero{padding:18px}
+ .big-icon{font-size:50px}
+}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">♞ CHESS ARENA PRO</div>
+ <div>
+  <button onclick="showPage('profile')">👤 Мой профиль</button>
+ </div>
+</header>
+
+<div class="layout">
+<nav>
+ <div class="nav-title">ГЛАВНОЕ МЕНЮ</div>
+ <button class="nav-btn active" data-page="home" onclick="showPage('home')"><span>⌂</span>Главная</button>
+ <button class="nav-btn" data-page="play" onclick="showPage('play')"><span>♟</span>Играть</button>
+ <button class="nav-btn" data-page="puzzles" onclick="showPage('puzzles')"><span>🧩</span>Задачи</button>
+ <button class="nav-btn" data-page="learn" onclick="showPage('learn')"><span>📚</span>Обучение</button>
+ <button class="nav-btn" data-page="tournaments" onclick="showPage('tournaments')"><span>🏆</span>Турниры</button>
+ <button class="nav-btn" data-page="analysis" onclick="showPage('analysis')"><span>📊</span>Анализ</button>
+ <div class="nav-title">АККАУНТ</div>
+ <button class="nav-btn" data-page="profile" onclick="showPage('profile')"><span>👤</span>Профиль</button>
+</nav>
+
+<main>
+
+<!-- HOME -->
+<section id="home">
+ <div class="hero">
+  <div>
+   <h1>Добро пожаловать в Chess Arena!</h1>
+   <p>Играй в шахматы, тренируйся, решай задачи и становись сильнее каждый день.</p>
+   <button class="green" onclick="showPage('play')">♟ Начать играть</button>
+  </div>
+  <div class="big-icon">♞</div>
+ </div>
+
+ <div class="grid">
+  <div class="tile">
+   <b>♟ Быстрая игра</b>
+   <p>Начни шахматную партию прямо сейчас.</p>
+   <button class="green" onclick="showPage('play')">Играть</button>
+  </div>
+  <div class="tile">
+   <b>🧩 Шахматные задачи</b>
+   <p>Проверяй тактическое мышление.</p>
+   <button onclick="showPage('puzzles')">Решать задачи</button>
+  </div>
+  <div class="tile">
+   <b>📚 Обучение</b>
+   <p>Изучай правила, тактику и дебюты.</p>
+   <button onclick="showPage('learn')">Учиться</button>
+  </div>
+ </div>
+
+ <div class="card" style="margin-top:18px">
+  <h2>Твоя статистика</h2>
+  <div class="grid">
+   <div><div class="stat" id="homeGames">0</div><div class="small">Партии</div></div>
+   <div><div class="stat" id="homeWins">0</div><div class="small">Победы</div></div>
+   <div><div class="stat" id="homeRating">800</div><div class="small">Рейтинг</div></div>
+  </div>
+ </div>
+</section>
+
+<!-- PLAY -->
+<section id="play" class="hidden">
+ <h1>Играть в шахматы</h1>
+ <p>Выбери фигуру, а затем клетку назначения.</p>
+
+ <div class="play-layout">
+  <div>
+   <div class="row">
+    <b>🤖 Чёрные</b>
+    <div class="clock" id="blackClock">10:00</div>
+   </div>
+   <div class="board" id="board"></div>
+   <div class="row" style="margin-top:12px">
+    <b>👤 Белые</b>
+    <div class="clock" id="whiteClock">10:00</div>
+   </div>
+   <div id="promotion" class="promo hidden"></div>
+  </div>
+
+  <div>
+   <div class="card">
+    <h2>Партия</h2>
+    <div class="notice" id="gameStatus">Твой ход</div>
+    <p id="gameMessage">Выбери фигуру.</p>
+
+    <label>Режим</label>
+    <select id="mode">
+     <option value="bot">Против компьютера</option>
+     <option value="local">Два игрока на одном устройстве</option>
+    </select>
+
+    <label>Сложность</label>
+    <select id="difficulty">
+     <option value="easy">Лёгкая</option>
+     <option value="medium">Средняя</option>
+     <option value="hard">Сложная</option>
+    </select>
+
+    <label>Время</label>
+    <select id="time">
+     <option value="3">3 минуты</option>
+     <option value="5">5 минут</option>
+     <option value="10" selected>10 минут</option>
+     <option value="15">15 минут</option>
+    </select>
+
+    <button class="green" style="width:100%;margin-top:10px" onclick="newGame()">Новая партия</button>
+    <div class="action-grid" style="margin-top:10px">
+     <button onclick="undo()">↶ Отменить</button>
+     <button onclick="flipBoard()">⇅ Перевернуть</button>
+     <button onclick="resign()">Сдаться</button>
+     <button onclick="offerDraw()">Ничья</button>
+    </div>
+   </div>
+   <div class="card">
+    <h2>История ходов</h2>
+    <div class="moves" id="moves">Пока нет ходов.</div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- PUZZLES -->
+<section id="puzzles" class="hidden">
+ <h1>🧩 Шахматные задачи</h1>
+ <p>Тренируй своё тактическое мышление.</p>
+ <div class="grid">
+  <div class="tile"><b>Тактика</b><p>Учись находить сильные ходы.</p><button onclick="startPuzzle()">Начать</button></div>
+  <div class="tile"><b>Шах и мат</b><p>Учись ставить мат королю.</p><button onclick="startPuzzle()">Тренироваться</button></div>
+  <div class="tile"><b>Вилка и связка</b><p>Изучай шахматные комбинации.</p><button onclick="startPuzzle()">Изучить</button></div>
+ </div>
+ <div class="card" style="margin-top:18px">
+  <h2>Задача дня</h2>
+  <p>Найди шах за белых в стартовой позиции.</p>
+  <p>В этом упражнении можно проверить, умеешь ли ты находить легальные ходы с шахом в позиции.</p>
+  <button class="green" onclick="startPuzzle()">Открыть упражнение</button>
+  <div id="puzzleResult"></div>
+ </div>
+</section>
+
+<!-- LEARN -->
+<section id="learn" class="hidden">
+ <h1>📚 Обучение шахматам</h1>
+ <p>Изучай основы шахмат и постепенно повышай уровень игры.</p>
+ <div class="grid">
+  <div class="tile"><b>♙ Правила</b><p>Как ходят фигуры, что такое шах, мат и пат.</p><button onclick="lesson('rules')">Открыть урок</button></div>
+  <div class="tile"><b>♘ Дебюты</b><p>Контроль центра и развитие фигур.</p><button onclick="lesson('openings')">Открыть урок</button></div>
+  <div class="tile"><b>♕ Тактика</b><p>Вилки, связки и двойные удары.</p><button onclick="lesson('tactics')">Открыть урок</button></div>
+ </div>
+ <div class="card" style="margin-top:18px">
+  <h2 id="lessonTitle">Выбери урок</h2>
+  <div id="lessonText">Материалы для обучения появятся здесь.</div>
+ </div>
+</section>
+
+<!-- TOURNAMENTS -->
+<section id="tournaments" class="hidden">
+ <h1>🏆 Турниры</h1>
+ <p>Раздел соревнований Chess Arena.</p>
+ <div class="card">
+  <h2>Доступные форматы</h2>
+  <table>
+   <tr><th>Турнир</th><th>Формат</th><th>Статус</th></tr>
+   <tr><td>Блиц-арена</td><td>3 + 0</td><td>Демонстрация</td></tr>
+   <tr><td>Рапид-арена</td><td>10 + 0</td><td>Демонстрация</td></tr>
+   <tr><td>Классика</td><td>15 + 10</td><td>Демонстрация</td></tr>
+  </table>
+  <p>Для проведения настоящих онлайн-турниров понадобится сервер.</p>
+ </div>
+</section>
+
+<!-- ANALYSIS -->
+<section id="analysis" class="hidden">
+ <h1>📊 Анализ партии</h1>
+ <p>Изучай текущую позицию и список доступных ходов.</p>
+ <div class="card">
+  <h2>Текущая позиция</h2>
+  <p id="fen">Позиция ещё не загружена.</p>
+  <button onclick="copyFen()">Копировать FEN</button>
+ </div>
+ <div class="card">
+  <h2>Легальные ходы</h2>
+  <div id="legalMoves">Начни игру, чтобы увидеть ходы.</div>
+ </div>
+</section>
+
+<!-- PROFILE -->
+<section id="profile" class="hidden">
+ <h1>👤 Профиль игрока</h1>
+ <div class="card">
+  <div style="font-size:55px">🙂</div>
+  <h2>Игрок Chess Arena</h2>
+  <p>Любитель шахмат</p>
+  <div class="grid">
+   <div><div class="stat" id="profileGames">0</div><div class="small">Партии</div></div>
+   <div><div class="stat" id="profileWins">0</div><div class="small">Победы</div></div>
+   <div><div class="stat" id="profileRating">800</div><div class="small">Рейтинг</div></div>
+  </div>
+ </div>
+ <div class="card">
+  <h2>Настройки</h2>
+  <button onclick="resetStats()">Сбросить статистику</button>
+ </div>
+</section>
+
+</main>
+</div>
+
+<script>
+const game=new Chess();
+const $=id=>document.getElementById(id);
+
+const pieces={
+ wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",
+ bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"
+};
+
+let selected=null,flipped=false,busy=false,finished=false;
+let clocks={w:600,b:600},timer=null,lastTime=Date.now();
+let promotionMove=null;
+let puzzleMode=false;
+let stats=JSON.parse(localStorage.getItem("arenaStats")||
+ '{"games":0,"wins":0,"rating":800}');
+
+function showPage(name){
+ document.querySelectorAll("main>section").forEach(s=>s.classList.add("hidden"));
+ $(name).classList.remove("hidden");
+ document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===name));
+ if(name==="analysis")updateAnalysis();
+ updateStats();
+}
+
+function updateStats(){
+ ["homeGames","profileGames"].forEach(x=>$(x).textContent=stats.games);
+ ["homeWins","profileWins"].forEach(x=>$(x).textContent=stats.wins);
+ ["homeRating","profileRating"].forEach(x=>$(x).textContent=stats.rating);
+}
+
+function saveStats(){
+ localStorage.setItem("arenaStats",JSON.stringify(stats));
+ updateStats();
+}
+
+function render(){
+ let board=$("board");
+ board.innerHTML="";
+ for(let r=0;r<8;r++){
+  for(let c=0;c<8;c++){
+   let x=flipped?7-c:c;
+   let y=flipped?r+1:8-r;
+   let sq="abcdefgh"[x]+y;
+   let piece=game.get(sq);
+   let btn=document.createElement("button");
+   btn.className="sq "+((r+c)%2?"dark":"light");
+   if(selected===sq)btn.classList.add("selected");
+
+   if(selected){
+    let moves=game.moves({square:selected,verbose:true});
+    if(moves.some(m=>m.to===sq))btn.classList.add("possible");
+   }
+
+   if(piece){
+    btn.textContent=pieces[piece.color+piece.type];
+    btn.classList.add("piece");
+    btn.style.color=piece.color==="w"?"#fff":"#171717";
+    btn.style.textShadow="0 1px 3px #444";
+   }
+   btn.onclick=()=>clickSquare(sq);
+   board.appendChild(btn);
+  }
+ }
+ updateStatus();
+ updateMoves();
+ updateAnalysis();
+}
+
+function clickSquare(sq){
+ if(finished||busy)return;
+ if(!puzzleMode&&$("mode").value==="bot"&&game.turn()==="b")return;
+ let piece=game.get(sq);
+
+ if(selected){
+  let moves=game.moves({square:selected,verbose:true});
+  let move=moves.find(m=>m.to===sq);
+  if(move){
+   if(move.flags.includes("p")){
+    promotionMove={from:selected,to:sq};
+    showPromotion();
+    return;
+   }
+   makeMove({from:selected,to:sq});
+   return;
+  }
+ }
+ if(piece&&piece.color===game.turn()){
+  selected=sq;
+ }else selected=null;
+ render();
+}
+
+function showPromotion(){
+ $("promotion").innerHTML="";
+ $("promotion").classList.remove("hidden");
+ ["q","r","b","n"].forEach(type=>{
+  let b=document.createElement("button");
+  b.textContent=pieces[game.turn()+type];
+  b.onclick=()=>{
+   makeMove({...promotionMove,promotion:type});
+   $("promotion").classList.add("hidden");
+  };
+  $("promotion").appendChild(b);
+ });
+}
+
+function makeMove(move){
+ let result=game.move(move);
+ if(!result)return;
+ selected=null;
+ $("promotion").classList.add("hidden");
+ render();
+ if(game.game_over()){
+  finishGame();
+  return;
+ }
+ if(puzzleMode){
+  let success=result.san.includes("+")||result.san.includes("#");
+  $("puzzleResult").innerHTML=success?
+   '<p class="notice">Отлично! Ты нашёл шах.</p>':
+   '<p>Ход сделан. Попробуй найти шах в следующем упражнении.</p>';
+  puzzleMode=false;
+ }
+ if($("mode").value==="bot"&&game.turn()==="b"){
+  setTimeout(botMove,350);
+ }
+}
+
+function botMove(){
+ if(finished||game.turn()!=="b")return;
+ busy=true;
+ updateStatus();
+ let moves=game.moves({verbose:true});
+ let level=$("difficulty").value;
+ let move;
+ let captures=moves.filter(m=>m.captured);
+ let checks=moves.filter(m=>m.san.includes("+")||m.san.includes("#"));
+ if(level==="easy"){
+  move=moves[Math.floor(Math.random()*moves.length)];
+ }else if(level==="medium"){
+  let choices=[...checks,...captures];
+  move=choices.length&&Math.random()>.35?
+   choices[Math.floor(Math.random()*choices.length)]:
+   moves[Math.floor(Math.random()*moves.length)];
+ }else{
+  let choices=[...checks,...captures];
+  move=choices.length?
+   choices[Math.floor(Math.random()*choices.length)]:
+   moves[Math.floor(Math.random()*moves.length)];
+ }
+ game.move({from:move.from,to:move.to,promotion:"q"});
+ busy=false;
+ render();
+ if(game.game_over())finishGame();
+}
+
+function updateStatus(){
+ let s=game.turn()==="w"?"Ход белых":"Ход чёрных";
+ if(game.in_check())s="♔ Шах!";
+ if(game.in_checkmate())s="Мат!";
+ if(game.in_draw())s="Ничья!";
+ $("gameStatus").textContent=s;
+ $("gameMessage").textContent=game.game_over()?"Партия завершена":
+  game.turn()==="w"?"Твой ход":"Ход соперника";
+}
+
+function updateMoves(){
+ let h=game.history();
+ $("moves").innerHTML=h.length?
+  h.reduce((out,m,i)=>out+(i%2===0?Math.floor(i/2+1)+". ":"")+m+" ", ""):
+  "Пока нет ходов.";
+}
+
+function finishGame(){
+ finished=true;
+ clearInterval(timer);
+ let won=game.in_checkmate()&&game.turn()==="b";
+ if(won){stats.wins++;stats.rating+=12;}
+ else if(game.in_checkmate()){stats.rating=Math.max(100,stats.rating-8);}
+ stats.games++;
+ saveStats();
+ updateStatus();
+}
+
+function newGame(){
+ game.reset();
+ selected=null;
+ busy=false;
+ finished=false;
+ puzzleMode=false;
+ let t=Number($("time").value)*60;
+ clocks={w:t,b:t};
+ $("promotion").classList.add("hidden");
+ render();
+ startTimer();
+}
+
+function undo(){
+ if(finished)return;
+ game.undo();
+ if($("mode").value==="bot"&&game.turn()==="w"&&game.history().length)game.undo();
+ selected=null;
+ render();
+}
+
+function flipBoard(){flipped=!flipped;render();}
+
+function resign(){
+ if(finished)return;
+ finished=true;
+ clearInterval(timer);
+ $("gameStatus").textContent="Партия завершена";
+ $("gameMessage").textContent="Игрок сдался.";
+}
+
+function offerDraw(){
+ if(finished)return;
+ finished=true;
+ clearInterval(timer);
+ $("gameStatus").textContent="Ничья";
+ $("gameMessage").textContent="Партия завершена.";
+}
+
+function startTimer(){
+ clearInterval(timer);
+ lastTime=Date.now();
+ timer=setInterval(()=>{
+  if(finished)return;
+  let now=Date.now();
+  let elapsed=(now-lastTime)/1000;
+  lastTime=now;
+  let side=game.turn();
+  clocks[side]-=elapsed;
+  if(clocks[side]<=0){
+   clocks[side]=0;
+   finished=true;
+   clearInterval(timer);
+   $("gameStatus").textContent="Время вышло!";
+   $("gameMessage").textContent="Партия завершена.";
+  }
+  $("whiteClock").textContent=format(clocks.w);
+  $("blackClock").textContent=format(clocks.b);
+  $("whiteClock").classList.toggle("active",side==="w"&&!finished);
+  $("blackClock").classList.toggle("active",side==="b"&&!finished);
+ },250);
+}
+
+function format(t){
+ t=Math.max(0,Math.ceil(t));
+ return Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
+}
+
+function startPuzzle(){
+ showPage("play");
+ newGame();
+ puzzleMode=true;
+ $("mode").value="local";
+ $("puzzleResult").textContent="Найди шах за белых!";
+}
+
+function lesson(type){
+ let content={
+ rules:["Основы шахмат","Пешка ходит вперёд на одну клетку, а с начальной позиции может на две. Конь ходит буквой Г. Слон ходит по диагонали. Ладья — по вертикали и горизонтали. Ферзь объединяет ходы ладьи и слона. Король ходит на одну клетку."],
+ openings:["Дебюты","В начале партии старайся контролировать центр, выводить коней и слонов, а также своевременно рокировать короля. Не выводи ферзя слишком рано."],
+ tactics:["Тактика","Вилка — атака одной фигурой сразу на несколько целей. Связка ограничивает движение фигуры из-за угрозы более ценной фигуре за ней. Двойной шах — атака короля двумя фигурами одновременно."]
+ };
+ $("lessonTitle").textContent=content[type][0];
+ $("lessonText").textContent=content[type][1];
+}
+
+function updateAnalysis(){
+ if(!$("fen"))return;
+ $("fen").textContent=game.fen();
+ $("legalMoves").textContent=game.moves().join(", ")||"Нет доступных ходов";
+}
+
+function copyFen(){
+ navigator.clipboard?.writeText(game.fen()).then(()=>alert("FEN скопирован"));
+}
+
+function resetStats(){
+ if(confirm("Сбросить статистику?")){
+  stats={games:0,wins:0,rating:800};
+  saveStats();
+ }
+}
+
+$("mode").addEventListener("change",newGame);
+$("time").addEventListener("change",newGame);
+
+updateStats();
+newGame();
+showPage("home");
+</script>
+</body>
+</html>
